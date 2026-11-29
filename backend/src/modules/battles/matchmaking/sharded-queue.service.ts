@@ -22,6 +22,13 @@ export interface MatchResult {
   shardId: string;
   eloDifference: number;
   isBotMatch: boolean;
+  botPersona?: {
+    handle: string;
+    displayName: string;
+    avatarUrl: string;
+    elo: number;
+    bracket: '1200' | '1600' | '2100';
+  };
   createdAt: number;
 }
 
@@ -175,17 +182,28 @@ export class ShardedMatchmakingQueueService implements OnModuleDestroy {
       p1.currentEloWindow =
         ShardedMatchmakingQueueService.ELO_EXPANSION_STEP * (expandedWindows + 1);
 
-      // Check max wait time cap (30s) -> Bot fallback
+      // Check max wait time cap (30s) -> Autonomous AI Ghost Scrimmage backfill
       if (waitDuration >= ShardedMatchmakingQueueService.MAX_WAIT_TIME_MS) {
         processedInBatch.add(p1.userId);
         this.matchedPlayers.add(p1.userId);
+
+        const bracket: '1200' | '1600' | '2100' =
+          p1.elo < 1400 ? '1200' : p1.elo < 1900 ? '1600' : '2100';
+        const ghostElo = Math.max(100, p1.elo + (Math.floor(Math.random() * 30) - 15));
 
         matches.push({
           matchId: `match_bot_${Date.now()}_${p1.userId}`,
           player1: p1,
           shardId,
-          eloDifference: 0,
+          eloDifference: Math.abs(p1.elo - ghostElo),
           isBotMatch: true,
+          botPersona: {
+            handle: bracket === '2100' ? 'byte_reaper_apex' : bracket === '1600' ? 'algo_viper' : 'pixel_coder_22',
+            displayName: bracket === '2100' ? 'Kaito Tanaka' : bracket === '1600' ? 'Liam Chen' : 'Jordan Miller',
+            avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80',
+            elo: ghostElo,
+            bracket,
+          },
           createdAt: now,
         });
         continue;
