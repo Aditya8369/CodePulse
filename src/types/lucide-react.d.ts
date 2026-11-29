@@ -49,3 +49,4 @@ declare module "lucide-react" {
   export const Trophy: LucideIcon;
   export const PartyPopper: LucideIcon;
 }
+

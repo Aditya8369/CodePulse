@@ -121,7 +121,11 @@ export function ConfirmDeleteModal({
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isModalOpen, isPending, handleClose]);
 
   const handleConfirmAction = async () => {
