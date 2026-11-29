@@ -47,8 +47,6 @@
         <sub><a href="https://github.com/code-with-dipak-777">@code-with-dipak-777</a></sub>
         <br /><br />
         <code>🏆 Grandmaster Architect</code>
-        <br />
-        <sub>AI Engines · SRE Resilience · DB Scalability</sub>
         <br /><br />
         <a href="https://github.com/code-with-abhi-i5/CodePulse/commits?author=code-with-dipak-777">
           <img src="https://img.shields.io/badge/Commits-2%2C420+-f1e05a?style=flat-square&logo=git&logoColor=black" alt="Dipak Kand Commits" />
@@ -64,8 +62,6 @@
         <sub><a href="https://github.com/code-with-abhi-i5">@code-with-abhi-i5</a></sub>
         <br /><br />
         <code>👑 Founder & Lead Maintainer</code>
-        <br />
-        <sub>Core Roadmap · Systems Architecture · Reviewer</sub>
         <br /><br />
         <a href="https://github.com/code-with-abhi-i5/CodePulse/commits?author=code-with-abhi-i5">
           <img src="https://img.shields.io/badge/Commits-1%2C360+-c0c0c0?style=flat-square&logo=git&logoColor=black" alt="Abhijeet Ghosh Commits" />
@@ -81,8 +77,6 @@
         <sub><a href="https://github.com/Harshit214713">@Harshit214713</a></sub>
         <br /><br />
         <code>🛡️ Security & Arch Vanguard</code>
-        <br />
-        <sub>mTLS CRL · Rate Limiting · Cryptographic Auth</sub>
         <br /><br />
         <a href="https://github.com/code-with-abhi-i5/CodePulse/commits?author=Harshit214713">
           <img src="https://img.shields.io/badge/Commits-290+-cd7f32?style=flat-square&logo=git&logoColor=white" alt="Harshit Baghel Commits" />
