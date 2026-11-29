@@ -28,9 +28,14 @@ import { GithubModule } from '../github/github.module';
 import { PrismaModule } from '../../prisma/prisma.module';
 import { RedisService } from '../../common/redis/redis.service';
 
+import { GhostScrimmageController } from './ghost-scrimmage/ghost-scrimmage.controller';
+import { AiGhostAstTrajectoryService } from './ghost-scrimmage/ai-ghost-ast-trajectory.service';
+import { AiGhostDebriefService } from './ghost-scrimmage/ai-ghost-debrief.service';
+import { AiGhostQueueBackfillService } from './ghost-scrimmage/ai-ghost-queue-backfill.service';
+
 @Module({
   imports: [forwardRef(() => GithubModule), PrismaModule],
-  controllers: [AiController],
+  controllers: [AiController, GhostScrimmageController],
   providers: [
     TranspilerService,
     PrAnalyzerService,
@@ -57,6 +62,10 @@ import { RedisService } from '../../common/redis/redis.service';
     ScaffoldSynthesizerService,
     ExecutionService,
     RedisService,
+
+    AiGhostAstTrajectoryService,
+    AiGhostDebriefService,
+    AiGhostQueueBackfillService,
   ],
   exports: [
     TranspilerService,
@@ -83,6 +92,10 @@ import { RedisService } from '../../common/redis/redis.service';
     BenchmarkGeneratorService,
     ScaffoldSynthesizerService,
     ExecutionService,
+
+    AiGhostAstTrajectoryService,
+    AiGhostDebriefService,
+    AiGhostQueueBackfillService,
   ],
 })
 export class AiModule {}
