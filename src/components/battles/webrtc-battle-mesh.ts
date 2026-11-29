@@ -6,6 +6,17 @@
  * fallback to WebSocket server relay and SHA-256 state hash synchronization checks.
  */
 
+import {
+  AdaptiveFecTransport,
+  TransportDiagnostics,
+} from '../../lib/webrtc/adaptive-fec-transport';
+import {
+  DeadReckoningInterpolator,
+  CursorStateSample,
+  PredictedCursorPosition,
+  TerminalChunk,
+} from '../../lib/webrtc/dead-reckoning-interpolator';
+
 export interface P2PDiagnostics {
   mode: 'connecting' | 'p2p' | 'websocket-relay' | 'disconnected';
   rttMs: number;
@@ -15,6 +26,7 @@ export interface P2PDiagnostics {
   lastPingTimestamp: number;
   isDataChannelOpen: boolean;
   iceConnectionState: string;
+  fecDiagnostics?: TransportDiagnostics;
 }
 
 export interface WebRtcBattleMeshConfig {
@@ -24,6 +36,8 @@ export interface WebRtcBattleMeshConfig {
   iceServers?: RTCIceServer[];
   connectionTimeoutMs?: number; // default 3000ms
   onKeystroke?: (data: any) => void;
+  onCursorUpdate?: (cursor: CursorStateSample) => void;
+  onTerminalStream?: (chunk: TerminalChunk) => void;
   onModeChange?: (mode: 'p2p' | 'websocket-relay') => void;
   onDiagnosticsUpdate?: (diag: P2PDiagnostics) => void;
   onStateCheckpointMismatch?: (mismatch: { sequence: number; localHash: string; remoteHash: string }) => void;
@@ -56,12 +70,59 @@ export class WebRtcBattleMesh {
   // Recent state hashes
   private recentStateHashes = new Map<number, string>();
 
+  // Advanced Global Edge Transport & Predictive Interpolation
+  private readonly fecTransport: AdaptiveFecTransport;
+  private readonly interpolator: DeadReckoningInterpolator;
+
   constructor(config: WebRtcBattleMeshConfig) {
     this.config = {
       iceServers: DEFAULT_STUN_SERVERS,
       connectionTimeoutMs: 3000,
       ...config,
     };
+
+    this.interpolator = new DeadReckoningInterpolator();
+    this.fecTransport = new AdaptiveFecTransport((rawBytes: Uint8Array) => {
+      this.handleFecPacketDecoded(rawBytes);
+    });
+  }
+
+  /**
+   * Dispatches recovered or received payloads from AdaptiveFecTransport
+   */
+  private handleFecPacketDecoded(rawBytes: Uint8Array): void {
+    try {
+      const decodedText = new TextDecoder().decode(rawBytes);
+      const parsed = JSON.parse(decodedText);
+
+      if (parsed.type === 'cursor') {
+        const sample: CursorStateSample = {
+          lineNumber: parsed.lineNumber,
+          column: parsed.column,
+          timestampMs: parsed.timestampMs || Date.now(),
+        };
+        this.interpolator.pushAuthoritativeCursor(sample);
+        this.config.onCursorUpdate?.(sample);
+        return;
+      }
+
+      if (parsed.type === 'terminal') {
+        const chunk: TerminalChunk = {
+          streamType: parsed.streamType || 'stdout',
+          text: parsed.text || '',
+          sequence: parsed.sequence || 0,
+          timestampMs: parsed.timestampMs || Date.now(),
+        };
+        this.interpolator.enqueueTerminalChunk(chunk);
+        this.config.onTerminalStream?.(chunk);
+        return;
+      }
+
+      // Default keystroke or editor delta
+      this.config.onKeystroke?.(parsed);
+    } catch {
+      // Ignore unparseable or binary frames
+    }
   }
 
   /**
@@ -177,6 +238,9 @@ export class WebRtcBattleMesh {
    * Binds message handlers and diagnostics heartbeats to the RTCDataChannel.
    */
   private bindDataChannel(channel: RTCDataChannel): void {
+    channel.binaryType = 'arraybuffer';
+    this.fecTransport.setWebRtcChannel(channel);
+
     channel.onopen = () => {
       if (this.connectionTimer) {
         clearTimeout(this.connectionTimer);
@@ -200,6 +264,19 @@ export class WebRtcBattleMesh {
 
     channel.onmessage = (event: MessageEvent) => {
       this.packetsReceived++;
+
+      // Handle binary FEC frames (ArrayBuffer or typed array)
+      if (event.data instanceof ArrayBuffer) {
+        this.fecTransport.handleIncomingRaw(new Uint8Array(event.data));
+        return;
+      } else if (ArrayBuffer.isView(event.data)) {
+        this.fecTransport.handleIncomingRaw(
+          new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength),
+        );
+        return;
+      }
+
+      // Handle string payloads (heartbeat pings / fallback frames)
       try {
         const parsed = JSON.parse(event.data);
         if (parsed.type === '__ping__') {
@@ -223,6 +300,11 @@ export class WebRtcBattleMesh {
           const rtt = Math.max(1, now - (parsed.sentTimestamp || now));
           this.rttMs = Math.round(this.rttMs * 0.7 + rtt * 0.3); // Exponential moving average
           this.pongsReceived++;
+          this.fecTransport.updateNetworkMetrics(
+            this.getDiagnostics().packetLossPercentage,
+            this.rttMs,
+            4.0,
+          );
           this.emitDiagnostics();
           return;
         }
@@ -246,7 +328,8 @@ export class WebRtcBattleMesh {
           ...delta,
           p2pTimestamp: Date.now(),
         });
-        this.dataChannel.send(payload);
+        const encoded = new TextEncoder().encode(payload);
+        this.fecTransport.transmit(encoded);
         this.packetsSent++;
         return true;
       } catch {
@@ -257,6 +340,70 @@ export class WebRtcBattleMesh {
     // Fallback: transmit through WebSocket relay
     this.config.signalingSend('keystroke', delta);
     return false;
+  }
+
+  /**
+   * Broadcasts cursor coordinates with dead-reckoning extrapolation support
+   */
+  public sendCursor(lineNumber: number, column: number): void {
+    if (this.mode === 'p2p' && this.dataChannel && this.dataChannel.readyState === 'open') {
+      try {
+        const msg = JSON.stringify({
+          type: 'cursor',
+          lineNumber,
+          column,
+          timestampMs: Date.now(),
+        });
+        this.fecTransport.transmit(new TextEncoder().encode(msg));
+        return;
+      } catch {}
+    }
+    this.config.signalingSend('webrtc:cursor', { lineNumber, column, timestamp: Date.now() });
+  }
+
+  /**
+   * Broadcasts execution stdout/stderr chunks into the jitter buffer
+   */
+  public sendTerminalStream(streamType: 'stdout' | 'stderr', text: string, sequence = 0): void {
+    if (this.mode === 'p2p' && this.dataChannel && this.dataChannel.readyState === 'open') {
+      try {
+        const msg = JSON.stringify({
+          type: 'terminal',
+          streamType,
+          text,
+          sequence,
+          timestampMs: Date.now(),
+        });
+        this.fecTransport.transmit(new TextEncoder().encode(msg));
+        return;
+      } catch {}
+    }
+    this.config.signalingSend('webrtc:terminal_chunk', { streamType, text, sequence });
+  }
+
+  /**
+   * Returns Hermite-interpolated remote cursor position
+   */
+  public getInterpolatedCursor(nowMs = performance.now()): PredictedCursorPosition {
+    return this.interpolator.getInterpolatedCursor(nowMs);
+  }
+
+  /**
+   * Flushes jitter-buffered terminal output chunks in playout order
+   */
+  public flushTerminalStream(nowMs = performance.now()): TerminalChunk[] {
+    return this.interpolator.dequeuePlayableTerminalChunks(nowMs);
+  }
+
+  /**
+   * Attaches a WebTransport QUIC stream for active-active dual-path transmission
+   */
+  public attachWebTransportStream(writer: WritableStreamDefaultWriter<Uint8Array> | null): void {
+    this.fecTransport.setWebTransportWriter(writer);
+  }
+
+  public getTransportDiagnostics(): TransportDiagnostics {
+    return this.fecTransport.getDiagnostics();
   }
 
   /**
@@ -359,6 +506,7 @@ export class WebRtcBattleMesh {
       lastPingTimestamp: this.lastPingTime,
       isDataChannelOpen: this.dataChannel?.readyState === 'open',
       iceConnectionState: this.peerConnection?.iceConnectionState || 'new',
+      fecDiagnostics: this.fecTransport.getDiagnostics(),
     };
 
     this.config.onDiagnosticsUpdate?.(diag);
@@ -379,6 +527,7 @@ export class WebRtcBattleMesh {
       lastPingTimestamp: this.lastPingTime,
       isDataChannelOpen: this.dataChannel?.readyState === 'open',
       iceConnectionState: this.peerConnection?.iceConnectionState || 'new',
+      fecDiagnostics: this.fecTransport.getDiagnostics(),
     };
   }
 
@@ -389,6 +538,10 @@ export class WebRtcBattleMesh {
   public destroy(): void {
     if (this.connectionTimer) clearTimeout(this.connectionTimer);
     if (this.pingInterval) clearInterval(this.pingInterval);
+
+    this.fecTransport.setWebRtcChannel(null);
+    this.fecTransport.setWebTransportWriter(null);
+    this.interpolator.reset();
 
     if (this.dataChannel) {
       try {
