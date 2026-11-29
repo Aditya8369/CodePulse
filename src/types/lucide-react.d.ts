@@ -47,4 +47,5 @@ declare module "lucide-react" {
   export const Clock: LucideIcon;
   export const Radio: LucideIcon;
   export const Trophy: LucideIcon;
+  export const PartyPopper: LucideIcon;
 }
