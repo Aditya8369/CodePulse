@@ -46,6 +46,7 @@ import { TournamentsModule } from './modules/tournaments/tournaments.module';
 import { OpsModule } from './modules/ops/ops.module';
 import { GrpcModule } from './modules/grpc/grpc.module';
 import { TelemetryModule } from './modules/telemetry/telemetry.module';
+import { FinOpsModule } from './modules/finops/finops.module';
 
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { MessagingModule } from './modules/messaging/messaging.module';
@@ -170,6 +171,7 @@ import { VaultModule } from './common/vault/vault.module';
     OpsModule,
     MessagingModule,
     TelemetryModule,
+    FinOpsModule,
 
     RealtimeModule,
 
