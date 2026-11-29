@@ -24,6 +24,7 @@ declare module "lucide-react" {
   export const Award: LucideIcon;
   export const Lock: LucideIcon;
   export const CheckCircle2: LucideIcon;
+  export const CheckCircle: LucideIcon;
   export const Share2: LucideIcon;
   export const ExternalLink: LucideIcon;
   export const GitCommit: LucideIcon;
@@ -42,4 +43,8 @@ declare module "lucide-react" {
   export const Scan: LucideIcon;
   export const PanelLeftIcon: LucideIcon;
   export const XIcon: LucideIcon;
+  export const Swords: LucideIcon;
+  export const Clock: LucideIcon;
+  export const Radio: LucideIcon;
+  export const Trophy: LucideIcon;
 }
