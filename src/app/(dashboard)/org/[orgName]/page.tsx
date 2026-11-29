@@ -4,8 +4,9 @@ import React from 'react';
 import { Users, GitFork, GitCommit, Trophy, Star, ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { OrgMetricCard } from '@/components/cards/org-metric-card';
 
-export default function OrgAnalyticsPage({ params }: { params: { orgName: string } }) {
-  const orgName = params.orgName || 'nexus-org';
+export default function OrgAnalyticsPage({ params }: { params: Promise<{ orgName: string }> }) {
+  const unwrappedParams = React.use(params);
+  const orgName = unwrappedParams.orgName || 'nexus-org';
 
   const mockOrg = {
     name: orgName,

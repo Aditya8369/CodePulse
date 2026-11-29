@@ -95,7 +95,9 @@ export const MentorCard: React.FC<MentorCardProps> = ({
                 <h3 className="font-black text-white text-base leading-tight truncate">
                   {mentor.name}
                 </h3>
-                <ShieldCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" title="Verified Senior Mentor" />
+                <span title="Verified Senior Mentor">
+                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                </span>
               </div>
               <div className="text-xs text-slate-400 font-mono truncate">
                 @{mentor.username} {mentor.role ? `• ${mentor.role}` : ''}

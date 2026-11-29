@@ -12,10 +12,10 @@ export const metadata = {
 export default async function BattleReplayPage({
   params,
 }: {
-  params: Promise<{ id: string }> | { id: string };
+  params: Promise<{ id: string }>;
 }) {
-  const resolvedParams = await Promise.resolve(params);
-  const battleId = resolvedParams.id;
+  const { id } = await params;
+  const battleId = id;
 
   return (
     <div className="container mx-auto py-6 px-4 max-w-7xl space-y-6">

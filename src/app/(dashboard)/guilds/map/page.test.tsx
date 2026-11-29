@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
-import { GuildConquestMapPage, DEFAULT_CONQUEST_NODES } from "./page";
+import { GuildConquestMapPage, DEFAULT_CONQUEST_NODES } from "./conquest-map-client";
 
 describe("GuildConquestMapPage (Interactive SVG Hexagonal Map, Zoom, Pan & Territory Selection)", () => {
   it("renders all 16 hexagonal territory nodes and supports zoom, pan, and node selection", () => {

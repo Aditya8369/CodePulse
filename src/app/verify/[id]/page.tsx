@@ -4,7 +4,8 @@ import React from 'react';
 import { ShieldCheck, CheckCircle2, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
-export default function CertificateVerificationPage({ params }: { params: { id: string } }) {
+export default function CertificateVerificationPage({ params }: { params: Promise<{ id: string }> }) {
+  const unwrappedParams = React.use(params);
   const isVerified = true;
 
   return (
@@ -19,7 +20,7 @@ export default function CertificateVerificationPage({ params }: { params: { id: 
             CRYPTOGRAPHICALLY VERIFIED
           </span>
           <h1 className="text-2xl font-bold text-foreground mt-3">Valid Certificate</h1>
-          <p className="text-xs text-muted-foreground mt-1">Certificate ID: {params.id}</p>
+          <p className="text-xs text-muted-foreground mt-1">Certificate ID: {unwrappedParams.id}</p>
         </div>
 
         <div className="p-4 rounded-xl bg-background/50 border border-border text-left space-y-2 text-xs">

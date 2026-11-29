@@ -84,7 +84,7 @@ function buildRoadmapTiers(): RoadmapTierItem[] {
 
 const ROADMAP_TIERS = buildRoadmapTiers();
 
-export function BattlePassTierSkeleton() {
+function BattlePassTierSkeleton() {
   return (
     <div
       data-testid="battle-pass-tier-skeleton"
@@ -125,9 +125,8 @@ export function BattlePassTierSkeleton() {
   );
 }
 
-export default function BattlePassPage({
-  initialLoading = false,
-}: { initialLoading?: boolean } = {}) {
+export default function BattlePassPage(props?: any) {
+  const initialLoading = Boolean(props?.initialLoading);
   const [isLoading, setIsLoading] = useState<boolean>(initialLoading);
   const [totalXp, setTotalXp] = useState<number>(1650);
   const [isElite, setIsElite] = useState<boolean>(true);

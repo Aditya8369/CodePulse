@@ -39,7 +39,7 @@ export const PluginHostShell: React.FC<PluginHostShellProps> = ({
     if (!activePlugin) return null;
     return new PluginSandboxBridge(
       activePlugin.manifest,
-      activePlugin.grantedPermissions,
+      new Set(activePlugin.grantedPermissions),
       activePlugin.enabled,
     );
   }, [activePlugin]);

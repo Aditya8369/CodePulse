@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner";
 import { SessionItem, type DeviceSession } from "@/components/settings/session-item";
 
-export const INITIAL_SESSIONS: DeviceSession[] = [
+const INITIAL_SESSIONS: DeviceSession[] = [
   {
     id: "sess_curr",
     deviceName: "Windows Workstation",

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  turbopack: {},
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   productionBrowserSourceMaps: false,
   compiler: {

@@ -5,6 +5,7 @@ export const metadata = {
   description: "Multi-perspective live esports spectator studio with automated director AI",
 };
 
-export default function SpectatePage({ params }: { params: { id: string } }) {
-  return <StudioDirector battleId={params.id} />;
+export default async function SpectatePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <StudioDirector battleId={id} />;
 }

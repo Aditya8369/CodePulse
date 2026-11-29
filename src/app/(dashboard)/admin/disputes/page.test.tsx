@@ -1,7 +1,7 @@
 import React from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
-import { AdminDisputeDashboard, DEFAULT_DISPUTE_FRAMES } from "./page";
+import { AdminDisputeDashboard, DEFAULT_DISPUTE_FRAMES } from "./dispute-client";
 
 describe("AdminDisputeDashboard (Millisecond Scrubber, Diff Inspection & Override Rulings)", () => {
   it("synchronizes player snapshots at scrubbed millisecond timestamps and records override rulings", () => {

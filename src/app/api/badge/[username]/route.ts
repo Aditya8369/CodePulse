@@ -21,7 +21,7 @@ export interface DeveloperBadgeData {
 // XML / SVG Sanitizer
 // ==========================================
 
-export function escapeXml(unsafe: string): string {
+function escapeXml(unsafe: string): string {
   return (unsafe || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -46,7 +46,7 @@ const TIER_COLORS: Record<string, { primary: string; secondary: string; border: 
 // SVG Generators
 // ==========================================
 
-export function generateBadgeSvg(data: DeveloperBadgeData, theme = "dark"): string {
+function generateBadgeSvg(data: DeveloperBadgeData, theme = "dark"): string {
   const safeName = escapeXml(data.name || data.username);
   const safeUsername = escapeXml(data.username);
   const safePersona = escapeXml(data.personaTitle || "Developer");
@@ -202,7 +202,7 @@ export function generateBadgeSvg(data: DeveloperBadgeData, theme = "dark"): stri
 </svg>`;
 }
 
-export function generateFallbackSvg(username: string): string {
+function generateFallbackSvg(username: string): string {
   const safeUsername = escapeXml(username || "unknown");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="495" height="195" viewBox="0 0 495 195" fill="none" role="img" aria-label="CodePulse Badge - User Not Found">
