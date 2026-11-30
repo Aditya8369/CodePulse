@@ -132,7 +132,14 @@ export class SessionMeshService implements OnModuleInit, OnModuleDestroy {
     if (userId) {
       const userRevokeTime = this.revokedUsers.get(userId);
       if (userRevokeTime) {
-        if (!tokenIssuedAtMs || tokenIssuedAtMs <= userRevokeTime) {
+        if (!tokenIssuedAtMs) {
+          return true;
+        }
+        // Normalize tokenIssuedAt: RFC 7519 JWT `iat` claims are represented in Unix epoch seconds (< 1e11).
+        // If provided in seconds, convert to milliseconds to accurately compare against Date.now() millisecond timestamps.
+        const normalizedIssuedAtMs =
+          tokenIssuedAtMs < 1e11 ? tokenIssuedAtMs * 1000 : tokenIssuedAtMs;
+        if (normalizedIssuedAtMs <= userRevokeTime) {
           return true;
         }
       }
