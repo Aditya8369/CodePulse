@@ -1390,6 +1390,20 @@ model BattleSubmission {
   @@map("battle_submissions")
 }
 
+model BattleReplayFrame {
+  id                String   @id @default(uuid())
+  battleId          String
+  timestampOffsetMs Int
+  playerId          String
+  diff              Json
+  cursorPosition    Json
+  createdAt         DateTime @default(now())
+
+  @@index([battleId, timestampOffsetMs])
+  @@index([battleId, playerId])
+  @@map("battle_replay_frames")
+}
+
 model PrivateBattleRoom {
   id               String   @id @default(uuid())
   roomCode         String   @unique

@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ReplayStreamService } from './replay-stream.service';
 import { ScyllaKeystrokeService } from '../analytics/scylla-keystroke.service';
+import { BattlesGateway } from './battles.gateway';
+import { AntiBotService } from './anti-bot.service';
 
 describe('ReplayStreamService', () => {
   let service: ReplayStreamService;
@@ -106,6 +108,91 @@ describe('ReplayStreamService', () => {
       expect(result.renderTimeMs).toBeLessThan(15000);
       expect(result.socialPlatformsReady).toContain('tiktok');
       expect(result.socialPlatformsReady).toContain('youtube_shorts');
+    });
+  });
+
+  describe('Delta Replay Scrubbing & Brotli Compression (#405)', () => {
+    it('buffers deltas into 5-second chunks, compresses via Brotli under 100KB budget, and reconstructs on seek/play/2x/4x', () => {
+      const battleId = 'delta-scrub-405';
+      const gateway = new BattlesGateway(new AntiBotService(), undefined, service);
+      const t0 = 1_700_000_000_000;
+
+      // Queuing within 5s does not flush yet
+      expect(
+        gateway.recordReplayDelta(
+          {
+            battleId,
+            timestampOffsetMs: 100,
+            playerId: 'p1',
+            diff: { op: 'insert', start: 0, text: 'function ' },
+            cursorPosition: { line: 1, column: 9 },
+          },
+          t0,
+        ),
+      ).toBeNull();
+
+      expect(
+        gateway.recordReplayDelta(
+          {
+            battleId,
+            timestampOffsetMs: 2500,
+            playerId: 'p1',
+            diff: { op: 'insert', start: 9, text: 'win() {}' },
+            cursorPosition: { line: 1, column: 17 },
+          },
+          t0 + 2500,
+        ),
+      ).toBeNull();
+
+      // At >= 5000ms threshold, chunk flushes automatically with Brotli compression
+      const flushed = gateway.recordReplayDelta(
+        {
+          battleId,
+          timestampOffsetMs: 5100,
+          playerId: 'p1',
+          diff: { op: 'replace', start: 15, end: 17, text: '{ return 42; }' },
+          cursorPosition: { line: 1, column: 29 },
+        },
+        t0 + 5000,
+      );
+
+      expect(flushed).not.toBeNull();
+      expect(flushed!.compressionCodec).toBe('brotli');
+      expect(flushed!.frameCount).toBe(3);
+
+      const roundtrip = service.decompressDeltaFramesBrotli(flushed!.payload);
+      expect(roundtrip).toHaveLength(3);
+
+      // Verify WebSocket playback scrubbing (play, seek to 2500ms, seek to 5100ms, 2x/4x speed, pause)
+      const playing = gateway.handleReplayPlaybackControl(battleId, 'PLAY');
+      expect(playing?.status).toBe('PLAYING');
+
+      const speed2x = gateway.handleReplayPlaybackControl(battleId, 'SET_SPEED', 2);
+      expect(speed2x?.speed).toBe(2);
+
+      const speed4x = gateway.handleReplayPlaybackControl(battleId, 'SET_SPEED', 4);
+      expect(speed4x?.speed).toBe(4);
+
+      const midSeek = gateway.handleReplayPlaybackControl(battleId, 'SEEK', 2500);
+      expect(midSeek?.currentOffsetMs).toBe(2500);
+      expect(midSeek?.reconstructedTextByPlayer['p1']).toBe('function win() {}');
+
+      const endSeek = gateway.handleReplayPlaybackControl(battleId, 'SEEK', 5100);
+      expect(endSeek?.reconstructedTextByPlayer['p1']).toBe('function win() { return 42; }');
+
+      const paused = gateway.handleReplayPlaybackControl(battleId, 'PAUSE');
+      expect(paused?.status).toBe('PAUSED');
+
+      // Assert Brotli storage footprint efficiency well below 100KB for dense delta chunks
+      const bulkFrames = Array.from({ length: 1500 }, (_, idx) => ({
+        battleId,
+        timestampOffsetMs: idx * 600,
+        playerId: idx % 2 === 0 ? 'p1' : 'p2',
+        diff: { op: 'insert' as const, start: 0, text: 'a' },
+        cursorPosition: { line: 1, column: idx % 80 },
+      }));
+      const compressedBulk = service.compressDeltaFramesBrotli(bulkFrames);
+      expect(compressedBulk.byteLength).toBeLessThan(100 * 1024);
     });
   });
 });

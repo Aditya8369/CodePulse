@@ -3,6 +3,13 @@ import {
   type BiometricKeystrokeEvent,
   type CadenceEvaluationResult,
 } from './anti-bot.service';
+import {
+  ReplayStreamService,
+  type BufferedDeltaChunk,
+  type KeystrokeDeltaFrame,
+  type PlaybackCommand,
+  type ReplayPlaybackState,
+} from './replay-stream.service';
 
 export interface KeystrokePacketMessage {
   battleId: string;
@@ -16,6 +23,7 @@ export class BattlesGateway {
   constructor(
     private readonly antiBotService: AntiBotService = new AntiBotService(),
     private readonly onModeratorAlert?: (result: CadenceEvaluationResult) => void,
+    private readonly replayStreamService?: ReplayStreamService,
   ) {}
 
   onKeystrokeBatch(packet: KeystrokePacketMessage): {
@@ -52,5 +60,35 @@ export class BattlesGateway {
   async flushPendingAnalyses(): Promise<CadenceEvaluationResult[]> {
     const tasks = Array.from(this.pendingAnalyses.values());
     return Promise.all(tasks);
+  }
+
+  /**
+   * Records a keystroke delta frame into the 5-second buffered replay stream.
+   */
+  recordReplayDelta(frame: KeystrokeDeltaFrame, nowMs = Date.now()): BufferedDeltaChunk | null {
+    if (!this.replayStreamService) {
+      return null;
+    }
+    return this.replayStreamService.bufferKeystrokeDelta(frame, nowMs);
+  }
+
+  /**
+   * Handles WebSocket spectator replay playback scrubbing commands (play/pause/seek/2x/4x).
+   */
+  handleReplayPlaybackControl(
+    battleId: string,
+    command: PlaybackCommand,
+    value?: number,
+    sessionId = `replay-${battleId}`,
+  ): ReplayPlaybackState | null {
+    if (!this.replayStreamService) {
+      return null;
+    }
+    try {
+      return this.replayStreamService.controlPlayback(sessionId, command, value);
+    } catch {
+      this.replayStreamService.createPlaybackSession(battleId, sessionId);
+      return this.replayStreamService.controlPlayback(sessionId, command, value);
+    }
   }
 }
