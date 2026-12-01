@@ -115,7 +115,7 @@ export function AchievementCard({
         "p-6",
         "shadow-lg shadow-black/20",
         achievement.isUnlocked && rarity?.glow && `shadow-lg ${rarity.glow}`,
-        !achievement.isUnlocked && "opacity-75",
+        !achievement.isUnlocked && "grayscale opacity-75 saturate-50",
         "cursor-pointer select-none",
         className
       )}
@@ -159,15 +159,18 @@ export function AchievementCard({
               {achievement.isUnlocked ? (
                 <Icon className={cn("h-8 w-8", rarity?.text)} />
               ) : (
-                <Lock className="h-7 w-7 text-slate-600" />
+                <Lock className="h-7 w-7 text-slate-500 block shrink-0" aria-hidden="true" />
               )}
             </div>
           )}
 
           {/* Locked overlay badge */}
           {!achievement.isUnlocked && !isPartial && (
-            <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 border border-white/[0.08]">
-              <Lock className="h-3 w-3 text-slate-500" />
+            <div
+              data-testid="locked-padlock-badge"
+              className="absolute -bottom-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 border border-white/[0.12] leading-none"
+            >
+              <Lock className="h-3 w-3 text-slate-400 block shrink-0" aria-hidden="true" />
             </div>
           )}
         </div>
