@@ -44,6 +44,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private memoryHLL: Map<string, Set<string>> = new Map();
   private memorySortedSets: Map<string, Map<string, number>> = new Map();
   private memoryStrings: Map<string, { value: string; expiresAt?: number }> = new Map();
+  private memoryBuffers: Map<string, { value: Buffer; expiresAt?: number }> = new Map();
   private memoryHashes: Map<string, { data: Map<string, string>; expiresAt?: number }> = new Map();
 
   // Lua script SHA cache
@@ -975,7 +976,51 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     this.memoryHLL.clear();
     this.memorySortedSets.clear();
     this.memoryStrings.clear();
+    this.memoryBuffers.clear();
     this.memoryHashes.clear();
+  }
+
+  /**
+   * Stores raw binary buffers (e.g., MessagePack payloads) using Redis Buffer I/O.
+   */
+  async setBuffer(key: string, value: Buffer, ttlSeconds?: number): Promise<'OK'> {
+    if (this.client && this.isConnected) {
+      try {
+        if (ttlSeconds && ttlSeconds > 0) {
+          await this.client.set(key, value, 'EX', ttlSeconds);
+        } else {
+          await this.client.set(key, value);
+        }
+        return 'OK';
+      } catch (err: any) {
+        this.logger.debug(`setBuffer failed, fallback to in-memory: ${err.message}`);
+      }
+    }
+
+    const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : undefined;
+    this.memoryBuffers.set(key, { value: Buffer.from(value), expiresAt });
+    return 'OK';
+  }
+
+  /**
+   * Reads raw binary buffers via ioredis `getBuffer()` (returnBuffers semantics).
+   */
+  async getBuffer(key: string): Promise<Buffer | null> {
+    if (this.client && this.isConnected) {
+      try {
+        return await this.client.getBuffer(key);
+      } catch (err: any) {
+        this.logger.debug(`getBuffer failed, fallback to in-memory: ${err.message}`);
+      }
+    }
+
+    const entry = this.memoryBuffers.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt && Date.now() >= entry.expiresAt) {
+      this.memoryBuffers.delete(key);
+      return null;
+    }
+    return Buffer.from(entry.value);
   }
 
   /**
