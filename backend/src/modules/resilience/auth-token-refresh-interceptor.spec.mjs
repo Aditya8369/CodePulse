@@ -30,4 +30,71 @@ describe('AuthTokenRefreshInterceptorService [L2-ERROR-RETRY-OFFLINE-056]', () =
     assert.equal(interceptor.getQueueLength(), 0);
     assert.ok(res.error?.includes('Refresh token revoked'));
   });
+
+  test('resolves concurrent queued 401 requests when refresh fails (Issue #7206)', async () => {
+    const interceptor = new AuthTokenRefreshInterceptorService();
+
+    let resolveRefresh;
+    let rejectRefresh;
+    const refreshPromise = new Promise((resolve, reject) => {
+      resolveRefresh = resolve;
+      rejectRefresh = reject;
+    });
+
+    // Request 1 starts the refresh process
+    const req1Promise = interceptor.handle401Error(() => refreshPromise);
+
+    // Concurrent Requests 2 & 3 call handle401Error while refresh is in progress
+    const req2Promise = interceptor.handle401Error(() => Promise.resolve('ignored'));
+    const req3Promise = interceptor.handle401Error(() => Promise.resolve('ignored'));
+
+    assert.equal(interceptor.isRefreshInProgress(), true);
+    assert.equal(interceptor.getQueueLength(), 2);
+
+    // Fail the refresh
+    rejectRefresh(new Error('Session revoked by administrator'));
+
+    const [res1, res2, res3] = await Promise.all([req1Promise, req2Promise, req3Promise]);
+
+    assert.equal(res1.refreshed, false);
+    assert.ok(res1.error?.includes('Session revoked by administrator'));
+
+    assert.equal(res2.refreshed, false);
+    assert.ok(res2.error?.includes('Session revoked by administrator'));
+
+    assert.equal(res3.refreshed, false);
+    assert.ok(res3.error?.includes('Session revoked by administrator'));
+
+    assert.equal(interceptor.isRefreshInProgress(), false);
+    assert.equal(interceptor.getQueueLength(), 0);
+  });
+
+  test('resolves concurrent queued 401 requests when refresh returns null (Issue #7206)', async () => {
+    const interceptor = new AuthTokenRefreshInterceptorService();
+
+    let resolveRefresh;
+    const refreshPromise = new Promise((resolve) => {
+      resolveRefresh = resolve;
+    });
+
+    const req1Promise = interceptor.handle401Error(() => refreshPromise);
+    const req2Promise = interceptor.handle401Error(() => Promise.resolve('ignored'));
+
+    assert.equal(interceptor.isRefreshInProgress(), true);
+    assert.equal(interceptor.getQueueLength(), 1);
+
+    // Return null from refresh
+    resolveRefresh(null);
+
+    const [res1, res2] = await Promise.all([req1Promise, req2Promise]);
+
+    assert.equal(res1.refreshed, false);
+    assert.ok(res1.error?.includes('null or invalid token'));
+
+    assert.equal(res2.refreshed, false);
+    assert.ok(res2.error?.includes('null or invalid token'));
+
+    assert.equal(interceptor.isRefreshInProgress(), false);
+    assert.equal(interceptor.getQueueLength(), 0);
+  });
 });

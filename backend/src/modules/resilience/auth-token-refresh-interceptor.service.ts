@@ -1,6 +1,7 @@
 export interface QueuedRequest {
   id: string;
   retry: (newToken: string) => Promise<any>;
+  onFailure?: (error: string) => void | Promise<any>;
 }
 
 export class AuthTokenRefreshInterceptorService {
@@ -24,7 +25,10 @@ export class AuthTokenRefreshInterceptorService {
           id: Math.random().toString(),
           retry: async (token) => {
             resolve({ refreshed: true, newToken: token });
-          }
+          },
+          onFailure: (error) => {
+            resolve({ refreshed: false, error });
+          },
         });
       });
     }
@@ -34,19 +38,49 @@ export class AuthTokenRefreshInterceptorService {
     try {
       const newToken = await refreshTokenFn();
       if (!newToken) {
+        const error = 'Token refresh returned null or invalid token';
+        const pending = [...this.queue];
         this.queue = [];
-        return { refreshed: false, error: 'Token refresh returned null or invalid token' };
+        await Promise.all(
+          pending.map(async (req) => {
+            try {
+              await req.onFailure?.(error);
+            } catch {
+              // ignore callback error
+            }
+          }),
+        );
+        return { refreshed: false, error };
       }
 
       // Drain queued requests
       const pending = [...this.queue];
       this.queue = [];
-      await Promise.all(pending.map(req => req.retry(newToken)));
+      await Promise.all(
+        pending.map(async (req) => {
+          try {
+            await req.retry(newToken);
+          } catch {
+            // ignore retry error to allow all pending requests to complete
+          }
+        }),
+      );
 
       return { refreshed: true, newToken };
     } catch (err: any) {
+      const error = err?.message || String(err);
+      const pending = [...this.queue];
       this.queue = [];
-      return { refreshed: false, error: err?.message || String(err) };
+      await Promise.all(
+        pending.map(async (req) => {
+          try {
+            await req.onFailure?.(error);
+          } catch {
+            // ignore callback error
+          }
+        }),
+      );
+      return { refreshed: false, error };
     } finally {
       this.isRefreshing = false;
     }
