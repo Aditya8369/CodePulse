@@ -56,4 +56,19 @@ describe("Avatar hover zoom and tooltip", () => {
     expect(avatar).toBeInTheDocument();
     expect(avatar?.className).not.toContain("hover:scale-115");
   });
+
+  it("scales AvatarFallback font size down to text-[10px] on compact 24px (sm) avatars (#5720)", () => {
+    const { container } = render(
+      <Avatar size="sm">
+        <AvatarFallback>DK</AvatarFallback>
+      </Avatar>,
+    );
+
+    const avatar = container.querySelector("[data-slot='avatar']");
+    const fallback = container.querySelector("[data-slot='avatar-fallback']");
+    expect(avatar).toHaveAttribute("data-size", "sm");
+    expect(avatar?.className).toContain("data-[size=sm]:size-6");
+    expect(fallback?.className).toContain("group-data-[size=sm]/avatar:text-[10px]");
+    expect(fallback?.className).toContain("group-data-[size=sm]/avatar:leading-none");
+  });
 });
