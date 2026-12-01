@@ -49,7 +49,11 @@ export const TIER_COLORS: Record<string, { bg: string; text: string; glow: strin
 export const DIFFICULTY_COLORS: Record<string, { bg: string; text: string; label: string }> = {
   easy: { bg: "bg-emerald-500/10", text: "text-emerald-400", label: "Easy" },
   medium: { bg: "bg-amber-500/10", text: "text-amber-400", label: "Medium" },
-  hard: { bg: "bg-red-500/10", text: "text-red-400", label: "Hard" },
+  hard: {
+    bg: "bg-cyan-500/15 border border-cyan-400/40 shadow-[0_0_12px_rgba(34,211,238,0.28)]",
+    text: "text-cyan-200 dark:text-cyan-200",
+    label: "Hard",
+  },
   legendary: { bg: "bg-purple-500/10", text: "text-purple-400", label: "Legendary" },
 };
 
