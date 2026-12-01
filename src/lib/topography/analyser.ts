@@ -110,7 +110,7 @@ export function analyzeSourceCode(
     };
 }
 
-async function getGitChurnMap(rootDir: string): Promise> {
+async function getGitChurnMap(rootDir: string): Promise<Map<string, number>> {
     const churnMap = new Map<string, number>();
     try {
         const { stdout } = await execFileAsync(
@@ -130,7 +130,7 @@ async function getGitChurnMap(rootDir: string): Promise> {
 return churnMap;
 }
 
-async function getCoverageMap(rootDir: string): Promise> {
+async function getCoverageMap(rootDir: string): Promise<Map<string, number>> {
     const covMap = new Map<string, number>();
     const summaryPath = path.join(rootDir, 'coverage', 'coverage-summary.json');
     try {

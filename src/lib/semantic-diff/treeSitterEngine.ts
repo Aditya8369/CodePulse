@@ -57,8 +57,8 @@ async function getTreeSitterParser(lang: SupportedLanguage): Promise<TreeSitterP
     }
 
     try {
-        // Dynamic import prevents build-time crashes if web-tree-sitter is optional in test envs
-        const mod = await import(/* webpackIgnore: true */ 'web-tree-sitter');
+        // Dynamic runtime import prevents build-time crashes when web-tree-sitter is optional
+        const mod = await (Function('return import("web-tree-sitter")')() as Promise<any>);
         const Parser = mod.default ?? mod;
         await Parser.init();
 

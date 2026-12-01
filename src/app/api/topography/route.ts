@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
-import { buildTopographyGraph } from '@/lib/topography/analyzer';
+import { buildTopographyGraph } from '@/lib/topography/analyser';
 import type { LiveTelemetryPayload } from '@/types/topography';
 
 // In-memory live developer cursor & test-failure state (can be synced via Socket.IO or CI webhook)

@@ -114,7 +114,6 @@ export function evaluateTelemetryMomentum(
 
     const prosodyMap: Record<EmotionTone, { pitchRate: number; speakingRate: number; gain: number }> = {
         analytical: { pitchRate: 0.96, speakingRate: 1.0, gain: 0.8 },
-        building: { pitchRate: 1.04, speakingRate: 1.08, gain: 0.85 },
         tense: { pitchRate: 1.12, speakingRate: 1.15, gain: 0.9 },
         excited: { pitchRate: 1.18, speakingRate: 1.2, gain: 0.95 },
         climax: { pitchRate: 1.26, speakingRate: 1.24, gain: 1.0 },

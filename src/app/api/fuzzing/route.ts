@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { runDifferentialFuzzCampaign } from '@/lib/fuzzer/differentialEngine';
+import { runDifferentialFuzzCampaign } from '@/lib/fuzzer/differentialExtractor';
 import type { DifferentialFuzzRequest } from '@/types/differentialFuzzing';
 
 export async function POST(request: NextRequest) {

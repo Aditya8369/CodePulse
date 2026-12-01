@@ -191,7 +191,7 @@ function DependencyConduits({
 export default function CodebaseTopography3D() {
     const [hoveredNode, setHoveredNode] = useState<ModuleNode | null>(null);
     const [blastOrigin, setBlastOrigin] = useState<ModuleNode | null>(null);
-    const [blastImpacts, setBlastImpacts] = useState > (new Map());
+    const [blastImpacts, setBlastImpacts] = useState<Map<string, BlastImpact>>(new Map());
     const epicenterPosRef = useRef(new THREE.Vector3());
     const waveStartRef = useRef(0);
 
