@@ -14,6 +14,12 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Mentor, LanguageMastery } from '@/services/mentorship';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 export interface MentorCardProps {
   mentor: Mentor | {
@@ -95,9 +101,27 @@ export const MentorCard: React.FC<MentorCardProps> = ({
                 <h3 className="font-black text-white text-base leading-tight truncate">
                   {mentor.name}
                 </h3>
-                <span title="Verified Senior Mentor">
-                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                </span>
+                <TooltipProvider delay={150}>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <span
+                          tabIndex={0}
+                          role="img"
+                          aria-label="Verified Senior Mentor"
+                          data-testid={`verified-mentor-badge-${mentor.username}`}
+                          className="inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 cursor-help"
+                        >
+                          <ShieldCheck
+                            className="w-3.5 h-3.5 text-cyan-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                        </span>
+                      }
+                    />
+                    <TooltipContent side="top">Verified Senior Mentor</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
               <div className="text-xs text-slate-400 font-mono truncate">
                 @{mentor.username} {mentor.role ? `• ${mentor.role}` : ''}
