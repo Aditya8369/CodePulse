@@ -35,6 +35,23 @@ describe('Distributed Zero-Latency Session Revocation Mesh', () => {
       expect(sessionMesh.isSessionRevoked('any-session-2', 'user-compromised')).toBe(true);
       expect(sessionMesh.isSessionRevoked('sess-safe', 'user-safe')).toBe(false);
     });
+
+    it('correctly handles JWT epoch seconds and allows freshly issued tokens post-revocation', () => {
+      const revokeTimeMs = Date.now();
+      sessionMesh.revokeAllUserSessions('user-reauth');
+
+      // Old token issued 10 seconds before revocation (in standard JWT epoch seconds)
+      const oldTokenIatSec = Math.floor((revokeTimeMs - 10000) / 1000);
+      expect(sessionMesh.isSessionRevoked('old-session', 'user-reauth', oldTokenIatSec)).toBe(true);
+
+      // New token issued 2 seconds after revocation (in standard JWT epoch seconds)
+      const newTokenIatSec = Math.floor((revokeTimeMs + 2000) / 1000);
+      expect(sessionMesh.isSessionRevoked('new-session', 'user-reauth', newTokenIatSec)).toBe(false);
+
+      // Also verify millisecond-scale timestamp issued after revocation
+      const newTokenIatMs = revokeTimeMs + 2000;
+      expect(sessionMesh.isSessionRevoked('new-session-ms', 'user-reauth', newTokenIatMs)).toBe(false);
+    });
   });
 
   describe('SSE & WebSocket Kill-Switch', () => {
