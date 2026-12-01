@@ -44,6 +44,13 @@ const ICON_MAP: Record<string, LucideIcon> = {
 // Helpers
 // ===========================
 
+const EXPIRING_SOON_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+function isExpiringSoon(expiresAt: string): boolean {
+  const diff = new Date(expiresAt).getTime() - Date.now();
+  return diff > 0 && diff < EXPIRING_SOON_WINDOW_MS;
+}
+
 function getTimeRemaining(expiresAt: string): string {
   const now = new Date().getTime();
   const expiry = new Date(expiresAt).getTime();
@@ -117,6 +124,7 @@ export function ChallengeCard({
 
   const difficulty = DIFFICULTY_COLORS[challenge.difficulty];
   const Icon = ICON_MAP[challenge.icon] ?? Target;
+  const expiringSoon = !challenge.isCompleted && isExpiringSoon(challenge.expiresAt);
   const progressPercentage = Math.round(
     (challenge.progress / challenge.target) * 100
   );
@@ -189,8 +197,23 @@ export function ChallengeCard({
               Completed
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-              <Clock className="h-3.5 w-3.5" />
+            <span
+              data-testid="challenge-countdown-badge"
+              data-expiring-soon={expiringSoon ? "true" : "false"}
+              className={cn(
+                "inline-flex items-center gap-1.5 text-xs transition-colors",
+                expiringSoon
+                  ? "text-amber-400 font-semibold"
+                  : "text-slate-400"
+              )}
+            >
+              <Clock
+                className={cn(
+                  "h-3.5 w-3.5",
+                  expiringSoon && !reduceMotion && "animate-pulse text-amber-400"
+                )}
+                aria-hidden="true"
+              />
               {timeLeft}
             </span>
           )}
