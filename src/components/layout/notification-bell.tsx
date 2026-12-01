@@ -3,10 +3,20 @@
 import React, { useState } from 'react';
 import { Bell, CheckCheck, Trash2, Swords, UserPlus, Trophy, AlertTriangle } from 'lucide-react';
 import { useNotifications, AppNotification } from '@/hooks/use-notifications';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 export const NotificationBell: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearAll } = useNotifications();
+  const unreadLabel =
+    unreadCount > 0
+      ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
+      : 'Notifications (all caught up)';
 
   const getIcon = (type: AppNotification['type']) => {
     switch (type) {
@@ -23,17 +33,33 @@ export const NotificationBell: React.FC = () => {
 
   return (
     <div className="relative">
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-xl border border-border bg-card/60 hover:bg-card text-muted-foreground hover:text-foreground transition"
-      >
-        <Bell className="w-5 h-5" />
-        {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center animate-pulse">
-            {unreadCount}
-          </span>
-        )}
-      </button>
+      <TooltipProvider delay={150}>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={() => setIsOpen(!isOpen)}
+                aria-label={unreadLabel}
+                aria-expanded={isOpen}
+                aria-haspopup="dialog"
+                className="relative p-2 rounded-xl border border-border bg-card/60 hover:bg-card hover:ring-2 hover:ring-primary/30 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring text-muted-foreground hover:text-foreground transition-all cursor-pointer"
+              >
+                <Bell className="w-5 h-5" aria-hidden="true" />
+                {unreadCount > 0 && (
+                  <span
+                    data-testid="notification-unread-badge"
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-[10px] font-bold text-white flex items-center justify-center animate-pulse"
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+            }
+          />
+          <TooltipContent side="bottom">{unreadLabel}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
 
       {isOpen && (
         <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-border bg-card shadow-2xl z-50 overflow-hidden">
