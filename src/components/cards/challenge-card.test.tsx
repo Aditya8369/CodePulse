@@ -257,5 +257,31 @@ describe("ChallengeCard Component", () => {
       expect(screen.getByRole("button", { name: "Claimed" })).toBeDisabled();
     });
   });
+
+  describe("Expiring Countdown Micro-Pulse (#5718)", () => {
+    it("applies amber urgency and animate-pulse to the clock icon when < 2 hours remain", () => {
+      const urgentChallenge: Challenge = {
+        ...mockChallenge,
+        id: "ch-urgent",
+        expiresAt: new Date(Date.now() + 45 * 60 * 1000).toISOString(),
+      };
+
+      const { container } = render(<ChallengeCard challenge={urgentChallenge} />);
+      const badge = screen.getByTestId("challenge-countdown-badge");
+      expect(badge).toHaveAttribute("data-expiring-soon", "true");
+      expect(badge.className).toContain("text-amber-400");
+
+      const svg = container.querySelector("svg.animate-pulse");
+      expect(svg).toBeInTheDocument();
+    });
+
+    it("does not pulse when >= 2 hours remain", () => {
+      const { container } = render(<ChallengeCard challenge={mockChallenge} />);
+      const badge = screen.getByTestId("challenge-countdown-badge");
+      expect(badge).toHaveAttribute("data-expiring-soon", "false");
+      expect(badge.className).toContain("text-slate-400");
+      expect(container.querySelector("svg.animate-pulse")).not.toBeInTheDocument();
+    });
+  });
 });
 
