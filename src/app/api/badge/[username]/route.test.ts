@@ -3,9 +3,9 @@ import {
   escapeXml,
   generateBadgeSvg,
   generateFallbackSvg,
-  GET,
   type DeveloperBadgeData,
-} from "./route";
+} from "@/lib/badge/badge-svg";
+import { GET } from "./route";
 
 describe("Developer Badge SVG API", () => {
   it("escapeXml should sanitize HTML and XML special characters", () => {
