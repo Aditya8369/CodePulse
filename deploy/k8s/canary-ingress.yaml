@@ -1,0 +1,134 @@
+# ==============================================================================
+# CodePulse Automated Canary Ingress & Argo Rollouts Progressive Delivery
+# Issue #413 — 95/5 Initial Split, Header/Cookie Override & Prometheus Auto-Rollback
+# ==============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: codepulse-backend-stable-ingress
+  namespace: codepulse-production
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+spec:
+  rules:
+    - host: api.codepulse.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: codepulse-backend-stable
+                port:
+                  number: 3001
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: codepulse-backend-canary-ingress
+  namespace: codepulse-production
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    nginx.ingress.kubernetes.io/canary: "true"
+    # Default progressive split: 95% Stable, 5% Canary
+    nginx.ingress.kubernetes.io/canary-weight: "5"
+    # Deterministic routing for internal QA & testers
+    nginx.ingress.kubernetes.io/canary-by-header: "x-canary-tester"
+    nginx.ingress.kubernetes.io/canary-by-header-value: "true"
+    nginx.ingress.kubernetes.io/canary-by-cookie: "cp_canary"
+spec:
+  rules:
+    - host: api.codepulse.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: codepulse-backend-canary
+                port:
+                  number: 3001
+
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: codepulse-canary-prometheus-slo
+  namespace: codepulse-production
+spec:
+  args:
+    - name: service-name
+      value: codepulse-backend-canary
+  metrics:
+    - name: http-5xx-error-rate
+      interval: 30s
+      failureLimit: 2
+      # Auto-rollback if 5xx error rate exceeds 1% (0.01) within 60s (2 x 30s)
+      successCondition: result[0] <= 0.01
+      provider:
+        prometheus:
+          address: http://prometheus-server.monitoring.svc.cluster.local:9090
+          query: |
+            sum(rate(http_requests_total{service="{{args.service-name}}",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(http_requests_total{service="{{args.service-name}}"}[5m])), 1)
+    - name: http-p99-latency-ms
+      interval: 30s
+      failureLimit: 2
+      # Auto-rollback if p99 latency exceeds 500ms
+      successCondition: result[0] <= 500
+      provider:
+        prometheus:
+          address: http://prometheus-server.monitoring.svc.cluster.local:9090
+          query: |
+            histogram_quantile(0.99, sum(rate(http_request_duration_ms_bucket{service="{{args.service-name}}"}[5m])) by (le))
+
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: codepulse-backend-rollout
+  namespace: codepulse-production
+spec:
+  replicas: 6
+  selector:
+    matchLabels:
+      app: codepulse-backend
+  strategy:
+    canary:
+      canaryService: codepulse-backend-canary
+      stableService: codepulse-backend-stable
+      trafficRouting:
+        nginx:
+          stableIngress: codepulse-backend-stable-ingress
+      analysis:
+        templates:
+          - templateName: codepulse-canary-prometheus-slo
+        startingStep: 1
+      steps:
+        - setWeight: 5
+        - pause: { duration: 15m }
+        - setWeight: 25
+        - pause: { duration: 15m }
+        - setWeight: 50
+        - pause: { duration: 15m }
+        - setWeight: 100
+  template:
+    metadata:
+      labels:
+        app: codepulse-backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/code-with-abhi-i5/codepulse-backend:latest
+          ports:
+            - containerPort: 3001
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: 3001
+            initialDelaySeconds: 10
+            periodSeconds: 5
