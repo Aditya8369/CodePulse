@@ -1,0 +1,91 @@
+# ==============================================================================
+# CodePulse Grafana Loki & Promtail Log Aggregation Manifest
+# Issue #414 — Structured RFC 5424 JSON ingestion + Trace ID correlation
+# ==============================================================================
+# Pre-configured Grafana LogCLI queries:
+#   1. Error rate spike (5m):
+#      logcli query 'sum(rate({service="codepulse-backend"} | json | level=~"ERROR|FATAL" [5m])) by (context)'
+#   2. Distributed Trace lookup:
+#      logcli query '{service="codepulse-backend"} | json | traceId="<TRACE_ID>"' --limit=200
+#   3. Live WebSocket battle gateway warnings & errors:
+#      logcli query '{service="codepulse-backend", context=~"BattlesGateway|BattleRoomGateway"} | json | level=~"WARN|ERROR"'
+# ==============================================================================
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: info
+
+positions:
+  filename: /var/lib/promtail/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+    tenant_id: codepulse-prod
+    batchwait: 1s
+    batchsize: 1048576
+    backoff_config:
+      min_period: 500ms
+      max_period: 30s
+      max_retries: 10
+
+scrape_configs:
+  - job_name: codepulse-backend-json
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: codepulse-backend
+          service: codepulse-backend
+          env: production
+          __path__: /var/log/codepulse/*.log
+    pipeline_stages:
+      - json:
+          expressions:
+            timestamp: timestamp
+            level: level
+            severity_code: severityCode
+            context: context
+            trace_id: traceId
+            span_id: spanId
+            user_id: userId
+            service: service
+            message: message
+      - replace:
+          expression: '(gh[pousr]_[A-Za-z0-9_]{36,}|github_pat_[A-Za-z0-9_]{40,})'
+          replace: '[REDACTED_GITHUB_PAT]'
+      - replace:
+          expression: '(Bearer\s+[A-Za-z0-9\-._~+/]+=*)'
+          replace: 'Bearer [REDACTED_TOKEN]'
+      - labels:
+          level:
+          context:
+          service:
+      - structured_metadata:
+          trace_id:
+          span_id:
+          user_id:
+      - timestamp:
+          source: timestamp
+          format: RFC3339Nano
+          fallback_formats:
+            - RFC3339
+
+  - job_name: codepulse-containers
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: container-logs
+          __path__: /var/lib/docker/containers/*/*-json.log
+    pipeline_stages:
+      - docker: {}
+      - json:
+          expressions:
+            level: level
+            context: context
+            trace_id: traceId
+            span_id: spanId
+      - labels:
+          level:
+          context:
