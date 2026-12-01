@@ -1983,3 +1983,43 @@ model AntiCheatLog {
 
   @@index([battleId, playerId])
 }
+
+enum PredictionPoolStatus {
+  OPEN
+  CLOSED
+  SETTLED
+}
+
+model MatchPredictionPool {
+  id                 String               @id @default(uuid())
+  battleId           String               @unique
+  player1Id          String
+  player2Id          String
+  totalPlayer1Staked Int                  @default(0)
+  totalPlayer2Staked Int                  @default(0)
+  status             PredictionPoolStatus @default(OPEN)
+  winnerId           String?
+  battleStartedAt    DateTime             @default(now())
+  lockedAt           DateTime?
+  settledAt          DateTime?
+  createdAt          DateTime             @default(now())
+  stakes             PredictionStake[]
+
+  @@index([battleId, status])
+  @@map("match_prediction_pools")
+}
+
+model PredictionStake {
+  id             String              @id @default(uuid())
+  poolId         String
+  userId         String
+  chosenPlayerId String
+  amount         Int
+  payout         Int                 @default(0)
+  createdAt      DateTime            @default(now())
+  pool           MatchPredictionPool @relation(fields: [poolId], references: [id], onDelete: Cascade)
+
+  @@index([poolId, chosenPlayerId])
+  @@index([userId])
+  @@map("prediction_stakes")
+}
